@@ -26,6 +26,23 @@ Pair your $20/mo frontier sub with a **cheap, high-volume worker subscription** 
 
 ---
 
+## Benchmark: Vanilla Frontier vs. Hybrid (`agy + pi`)
+
+Paired A/B evaluation on 4 multi-file **SWE-bench Verified** tasks (`psf/requests`, `pydata/xarray`, `pylint-dev/pylint`), graded deterministically via SWE-bench's hidden `test_patch` + `pytest`, with exact conductor token counts parsed from `transcript.jsonl` (conductor: Antigravity Gemini 4 Neon Medium; worker: `opencode-go/deepseek-v4.1-flash` with `thinking=max`). See [`bench/`](./bench/README.md) to reproduce.
+
+| Task | Difficulty | Vanilla `agy` | Hybrid `agy + pi` | Frontier Total Tokens | Frontier Non-Cached | Frontier Turns |
+| --- | :---: | :---: | :---: | ---: | ---: | ---: |
+| `psf__requests-6028` | 15m–1h | **PASS** (17/17) | **PASS** (17/17) | 584K → 164K (**-72.0%**) | 76.0K → 56.5K (**-25.6%**) | 19 → 7 (**-63%**) |
+| `pydata__xarray-3095` | 15m–1h | **PASS** (16/16) | **PASS** (16/16) | 1.18M → 334K (**-71.8%**) | 111.5K → 73.3K (**-34.2%**) | 28 → 11 (**-61%**) |
+| `pylint-dev__pylint-6386` | 15m–1h | **PASS** (8/8) | **PASS** (8/8) | 2.12M → 629K (**-70.3%**) | 155.7K → 104.6K (**-32.8%**) | 42 → 20 (**-52%**) |
+| `pylint-dev__pylint-4551` | 1–4h | FAIL (11/18) | FAIL (10/18) | 2.66M → 758K (**-71.5%**) | 209.4K → 127.8K (**-39.0%**) | 42 → 16 (**-62%**) |
+| **Total (4 paired)** | | **3 / 4** | **3 / 4** | **6.54M → 1.89M (-71.2%)** | **553K → 362K (-34.4%)** | **131 → 54 (-58.8%)** |
+
+- **Quality parity:** Matched Vanilla `agy` (**3/4 vs. 3/4** Pass@1).
+- **Frontier savings:** **-71.2% total frontier tokens** (70.3%–72.0% across every task), **-34.4% non-cached frontier tokens**, and **-58.8% fewer frontier turns** at ~16% wall-clock overhead (20.0m → 23.2m).
+
+---
+
 ## Supported Harnesses
 
 | Harness | Frontier Sub | MCP Config | Always-On Rules |

@@ -185,10 +185,11 @@ def _prepare_repo(task: dict[str, Any], arm: str) -> tuple[Path, Path]:
 
     venv_dir = WORK_DIR / "venvs" / repo_slug
     python_bin = venv_dir / "bin" / "python"
+    py_ver = "3.10" if task["repo"] == "pylint-dev/pylint" else "3.11"
     if not python_bin.exists():
         venv_dir.parent.mkdir(parents=True, exist_ok=True)
-        print(f"  [uv] creating Python 3.11 venv for {task['repo']} ...")
-        _run(["uv", "venv", "--python", "3.11", str(venv_dir)], check=True, timeout=180)
+        print(f"  [uv] creating Python {py_ver} venv for {task['repo']} ...")
+        _run(["uv", "venv", "--python", py_ver, str(venv_dir)], check=True, timeout=180)
         _run(["uv", "pip", "install", "--python", str(python_bin), "pytest"], check=True, timeout=180)
 
     # Install this commit editable into the repo venv (fast, no-deps fallback if needed)
@@ -212,6 +213,15 @@ def _grade_task(task: dict[str, Any], run_dir: Path, python_bin: Path) -> dict[s
     diff_stat = _run(["git", "diff", "--name-only"], cwd=run_dir)
     changed_files = [f for f in diff_stat.stdout.splitlines() if f.strip()]
 
+    # Reset only test files touched by test_patch so agent-added tests don't conflict.
+    patch_files = [
+        line.split(" b/", 1)[1].strip()
+        for line in task["test_patch"].splitlines()
+        if line.startswith("diff --git ")
+    ]
+    if patch_files:
+        _run(["git", "checkout", task["base_commit"], "--", *patch_files], cwd=run_dir)
+
     patch_file = run_dir / ".swebench_test.patch"
     patch_file.write_text(task["test_patch"], encoding="utf-8")
     apply_res = _run(["git", "apply", "--whitespace=nowarn", str(patch_file)], cwd=run_dir)
@@ -225,7 +235,7 @@ def _grade_task(task: dict[str, Any], run_dir: Path, python_bin: Path) -> dict[s
 
     tests = task["fail_to_pass"] + task.get("pass_to_pass", [])
     pytest_res = _run(
-        [str(python_bin), "-m", "pytest", "-q", "--tb=short", *tests],
+        [str(python_bin), "-m", "pytest", "-o", "addopts=", "-q", "--tb=short", *tests],
         cwd=run_dir,
         timeout=180,
     )
@@ -405,7 +415,9 @@ def _set_agy_delegation(enabled: bool) -> None:
         _run(["agy", "mcp", "disable", "pi"])
 
 
-def _extract_agy_usage(stdout: str, started_ts: float) -> dict[str, Any]:
+def _extract_agy_usage(
+    stdout: str, started_ts: float, pre_existing_convs: set[str]
+) -> dict[str, Any]:
     """Parse exact conductor token usage from the run's transcript.jsonl."""
     conv_id = None
     for line in stdout.splitlines():
@@ -414,8 +426,10 @@ def _extract_agy_usage(stdout: str, started_ts: float) -> dict[str, Any]:
             continue
         try:
             obj = json.loads(line)
-            if isinstance(obj, dict) and obj.get("conversationId"):
-                conv_id = str(obj["conversationId"])
+            if isinstance(obj, dict):
+                cid = obj.get("conversationId") or obj.get("conversation_id")
+                if cid:
+                    conv_id = str(cid)
         except Exception:
             pass
 
@@ -432,6 +446,8 @@ def _extract_agy_usage(stdout: str, started_ts: float) -> dict[str, Any]:
             reverse=True,
         )
         for c in cands:
+            if c.parents[2].name in pre_existing_convs:
+                continue
             if c.stat().st_mtime >= started_ts - 5:
                 transcript = c
                 break
@@ -489,6 +505,12 @@ def cmd_stage2(args: argparse.Namespace) -> int:
                 task = tasks_by_id[tid]
                 print(f"\n[{arm.upper()} {idx}/{len(selected_ids)}] {tid}")
                 run_dir, py = _prepare_repo(task, arm)
+                brain_root = Path.home() / ".gemini" / "antigravity-cli" / "brain"
+                pre_existing = (
+                    {p.name for p in brain_root.iterdir() if p.is_dir()}
+                    if brain_root.exists()
+                    else set()
+                )
                 started_ts = time.time()
                 t0 = time.monotonic()
 
@@ -513,7 +535,13 @@ def cmd_stage2(args: argparse.Namespace) -> int:
                     timed_out = True
                 elapsed = round(time.monotonic() - t0, 1)
 
-                usage = _extract_agy_usage(proc.stdout, started_ts)
+                if not timed_out and proc.returncode != 0:
+                    err = (proc.stderr or proc.stdout).strip()[:400]
+                    raise RuntimeError(
+                        f"agy exited with code {proc.returncode} on {tid} ({arm}): {err}"
+                    )
+
+                usage = _extract_agy_usage(proc.stdout, started_ts, pre_existing)
                 grade = _grade_task(task, run_dir, py)
                 rec = {
                     "instance_id": tid,
