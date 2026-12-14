@@ -1,4 +1,4 @@
-# agy-pi-delegate
+# pi-delegate-skill
 
 **Stretch your $20/mo frontier AI subscription without burning quota on grunt work.**
 
@@ -53,12 +53,12 @@ Pair your $20/mo frontier sub with a **cheap, high-volume worker subscription** 
 Install the skill across Antigravity, Claude Code, and/or Codex:
 
 ```bash
-npx skills add iaikanshb/agy-pi-delegate
+npx skills add iaikanshb/pi-delegate-skill
 ```
 
 Then open your agent (`agy`, `claude`, or `codex`) and say:
 
-> *"Set up `agy-pi-delegate` using `<your-provider/model>`."*
+> *"Set up `pi-delegate-skill` using `<your-provider/model>`."*
 
 Your agent will follow [`SKILL.md`](./SKILL.md) to detect your installed harness(es), configure the `pi` MCP server with safe timeouts, install the always-on delegation policy, and verify the setup.
 

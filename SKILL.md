@@ -1,5 +1,5 @@
 ---
-name: agy-pi-delegate
+name: pi-delegate-skill
 description: >-
   Install, configure, or update the Hybrid Delegation setup across Google
   Antigravity (agy), Claude Code (claude), and OpenAI Codex CLI (codex) using

@@ -3,5 +3,5 @@
   "displayName": "Pi Delegate Policy",
   "version": "1.0.0",
   "description": "Hybrid delegation policy for Antigravity (conductor) + pi-durabletask-mcp (worker), with a model-aware Claude PreInvocation hook.",
-  "repository": "https://github.com/iaikanshb/agy-pi-delegate"
+  "repository": "https://github.com/iaikanshb/pi-delegate-skill"
 }
