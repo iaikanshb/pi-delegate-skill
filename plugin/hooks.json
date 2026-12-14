@@ -1,0 +1,11 @@
+{
+  "claude-delegation": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/agy-claude-delegation.py",
+        "timeout": 5
+      }
+    ]
+  }
+}
