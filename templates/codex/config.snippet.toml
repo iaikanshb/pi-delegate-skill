@@ -1,0 +1,16 @@
+# Merge into ~/.codex/config.toml
+
+[mcp_servers.pi]
+command = "pi-durabletask-mcp"
+args = []
+startup_timeout_sec = 30
+tool_timeout_sec = 300
+
+[mcp_servers.pi.env]
+PI_DELEGATE_ALLOW_WRITE = "1"
+PI_DELEGATE_MODEL = "opencode-go/deepseek-v4.1-flash"
+PI_DELEGATE_MODEL_ALLOWLIST = "opencode-go/deepseek-v4.1-flash"
+PI_DELEGATE_RUN_DURATION_MS = "150000"
+PI_DELEGATE_RUN_TURNS = "25"
+PI_DELEGATE_STALL_MS = "120000"
+PI_DELEGATE_STRICT_SCOPE = "1"
