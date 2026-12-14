@@ -11,9 +11,9 @@ Re-run this router at the start of **every user message** (including follow-ups 
 
 1. **Delegate Discovery Immediately (Uncertain Scope or >3-Turn / >~300-Line Work):**
    Unless you already know the exact targets and can finish in **`<= 3` conductor turns (`~<300` lines read total)**, delegate to `pi` on turn 1 (`tools: ["bash", "read", "grep", "find", "ls"]`). Exclude heavy trees (`node_modules`, `.cache`, `.venv`, `.git`) when sweeping from `~`.
-   - **End-to-End Goal Brief:** Give Pi the goal and questions to answer rather than boxing it into a narrow hardcoded path list; tell it to trace the full end-to-end chain (configs, scripts, services, upstream/downstream peers, and live runtime state).
+   - **End-to-End Goal Brief:** Give Pi the goal and questions to answer rather than boxing it into a narrow hardcoded path list; tell it to trace the full end-to-end chain (configs, scripts, services, upstream/downstream peers, and live runtime state) and explicitly authorize read-only inspection of any named peer/host/service so Pi covers the full chain in 1 pass.
    - **Privileged / Destructive Split (`rm`, `sudo`/`pkexec`, system cleanup):** Delegate read-only discovery/audit to Pi first (*forbidding* `rm`/privileged commands in Pi); Codex reviews the Evidence Pack and executes only the final destructive/privileged command.
-   - **Inline Evidence Pack (<9 KB & Anti-Re-Read):** Require Pi to return a dense, self-contained Evidence Pack **under 9 KB** with **verbatim quoted lines (`file:line`)**, verbatim stderr/command outputs, exact counts, and explicit gaps. Treat Pi's quoted Evidence Pack as direct evidence: synthesize immediately without re-reading cited files unless editing, resolving a contradiction, or spot-checking at most 1 critical claim. If a major side of the system is missing, send 1 targeted `follow_up` rather than probing piecemeal in Codex.
+   - **Inline Evidence Pack (<9 KB & Gap-Closure):** Require Pi to return a dense, self-contained Evidence Pack **under 9 KB** with **verbatim quoted lines (`file:line`)**, verbatim stderr/command outputs, exact counts, and explicit gaps. Treat Pi's quoted Evidence Pack as direct evidence: synthesize immediately without re-reading cited files unless editing, resolving a contradiction, or spot-checking at most 1 critical claim. **Anti-premature-stop:** before answering, check Pi's `Gaps` against the user's question — if a primary component/side is uninspected and read-only inspectable, **must** send 1 targeted `follow_up` rather than punting inspectable gaps back to the user.
 2. **Delegate Writes in Bounded Slices (Verified Scope):** Lock design/invariants + a **runnable pass/fail command** first, then delegate **<= 1 logical slice (<= 3 files) per worker** (`spawn_batch` for disjoint slices).
    - Every write prompt must mandate: *"Begin editing files by turn 1-2; do not return a prose plan without edits; run `<check>` and report exact exit code and tail."*
 3. **Stay Direct in Codex Only When:**
@@ -29,9 +29,9 @@ Re-run this router at the start of **every user message** (including follow-ups 
 - **Quick bounded probe (<2.5 min, 0 `wait` turns — preferred when single-shot):**
   `pi.run({ cwd, prompt, thinking: "max", tools: ["bash", "read", "grep", "find", "ls"], maxTurns: 25, maxToolCalls: 45, maxDurationMs: 150000 })`
 - **Longer single probe or write slice:**
-  `pi.spawn({ cwd, prompt, thinking: "max", tools: ["bash", "read", "grep", "find", "ls", "edit", "write"], maxTurns: 25, maxToolCalls: 45, maxDurationMs: 300000 })` -> `pi.wait({ sessionId, until: "settled", timeoutMs: 150000 })` (repeat on `continueIds`; never poll `status`).
+  `pi.spawn({ cwd, prompt, thinking: "max", tools: ["bash", "read", "grep", "find", "ls", "edit", "write"], maxTurns: 25, maxToolCalls: 45, maxDurationMs: 300000 })` -> `pi.wait({ sessionId, until: "settled", timeoutMs: 55000 })` (repeat on `continueIds`; `pi-durabletask-mcp` caps `wait.timeoutMs <= 55000`; never poll `status`).
 - **Parallel fan-out (2+ disjoint probes/slices):**
-  `pi.spawn_batch({ tasks: [{ cwd, id, label, prompt, thinking: "max", tools: ["bash", "read", "grep", "find", "ls", "edit", "write"] }], maxTurns: 25, maxToolCalls: 45, maxDurationMs: 300000 })` -> `pi.wait({ sessionIds, until: "all_settled", timeoutMs: 150000 })`.
+  `pi.spawn_batch({ tasks: [{ cwd, id, label, prompt, thinking: "max", tools: ["bash", "read", "grep", "find", "ls", "edit", "write"] }], maxTurns: 25, maxToolCalls: 45, maxDurationMs: 300000 })` -> `pi.wait({ sessionIds, until: "all_settled", timeoutMs: 55000 })`.
 
 ### 4. Guardrails & Visibility
 - Before reporting a write task done, inspect `git diff` and run the verification command once in Codex.

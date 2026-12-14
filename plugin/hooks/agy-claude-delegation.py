@@ -38,7 +38,9 @@ fraction of the tokens, and it keeps running while you do not.
 not exempt a new request from delegation.
 1. Delegate discovery on turn 1 when scope is uncertain, or the job exceeds
    ~2 exploratory turns / ~300 lines read. Exclude `node_modules`, `.cache`,
-   `.venv`, `.git` when sweeping from `~`.
+   `.venv`, `.git` when sweeping from `~`. Explicitly authorize read-only
+   inspection of any named peer/host/service in the turn-1 brief so pi covers
+   the full chain in one pass.
 2. Read-only before destructive: for `rm`, `sudo`/`pkexec`, or system cleanup,
    delegate the audit first with destructive/privileged commands forbidden in
    the prompt, review the pack, then run only the final command yourself.
@@ -55,11 +57,14 @@ not exempt a new request from delegation.
    probing and hand the remaining sweep to pi on turn 3. Allow at most one
    `follow_up` on a worker mistake, then take over yourself.
 
-**Evidence.** Pi's quoted `file:line` evidence pack counts as direct
-tool-output evidence: do not re-read every cited file. Spot-check at most 1-2
-critical lines or commands (`read_file` for `~/.config/*`). Keep packs under
-9 KB so they return inline; for raw bulk output that must exceed 9 KB, pass
-`saveTo` and read the artifact.
+**Evidence & gap-closure.** Pi's quoted `file:line` evidence pack counts as
+direct tool-output evidence: do not re-read every cited file. Spot-check at
+most 1-2 critical lines or commands (`read_file` for `~/.config/*`). Keep packs
+under 9 KB so they return inline; for raw bulk output that must exceed 9 KB,
+pass `saveTo` and read the artifact. Before answering, check pi's `Gaps`
+against the user's question: if a primary component/side is uninspected and
+read-only inspectable, send 1 targeted `follow_up` rather than punting
+inspectable gaps back to the user.
 
 **pi cheatsheet — do not read the schema files first.** Read those files from
 disk only for tools not named here.
@@ -71,12 +76,12 @@ disk only for tools not named here.
   `call_mcp_tool(ServerName="pi", ToolName="run", Arguments={cwd, prompt, thinking: "max", tools: ["bash","read","grep","find","ls"], maxTurns: 25, maxToolCalls: 45, maxDurationMs: 150000})`.
 - Longer single probe or write slice:
   `call_mcp_tool(ServerName="pi", ToolName="spawn", Arguments={cwd, prompt, thinking: "max", tools: [...], maxTurns: 25, maxToolCalls: 45, maxDurationMs: 300000})`
-  then `call_mcp_tool(ServerName="pi", ToolName="wait", Arguments={sessionId, until: "settled", timeoutMs: 150000})`,
-  repeating while the result reports `continueIds` (stays under Antigravity's
-  180s per-MCP-call timeout).
+  then `call_mcp_tool(ServerName="pi", ToolName="wait", Arguments={sessionId, until: "settled", timeoutMs: 55000})`,
+  repeating while the result reports `continueIds` (`pi-durabletask-mcp` caps
+  `wait.timeoutMs <= 55000`).
 - Parallel fan-out (2+ disjoint probes or slices): `spawn_batch` with
   `Arguments={tasks: [{cwd, id, label, prompt, thinking: "max", tools: [...]}], maxTurns: 25, maxToolCalls: 45, maxDurationMs: 300000}`
-  then `wait({sessionIds, until: "all_settled", timeoutMs: 150000})`. Never poll
+  then `wait({sessionIds, until: "all_settled", timeoutMs: 55000})`. Never poll
   `status`.
 - Oversized results that come back as `mcp://pi/...` links: fetch them with
   `read_resource` instead of asking pi to repeat itself.

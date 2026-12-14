@@ -402,7 +402,12 @@ def _agy_state() -> tuple[bool, bool]:
         except Exception:
             pass
     m_res = _run(["agy", "mcp", "list"])
-    mcp_on = "pi" in m_res.stdout and "disabled" not in m_res.stdout.lower()
+    mcp_on = False
+    for line in m_res.stdout.splitlines():
+        parts = line.split()
+        if parts and parts[0] == "pi":
+            mcp_on = "disabled" not in line.lower()
+            break
     return plugin_on, mcp_on
 
 
